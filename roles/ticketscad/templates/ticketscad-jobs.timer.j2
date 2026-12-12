@@ -1,0 +1,13 @@
+[Unit]
+Description=Timer for Tickets CAD background scheduled jobs
+Documentation=https://github.com/openises/TicketsCAD
+After=network.target
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+Persistent=true
+Unit=ticketscad-jobs.service
+
+[Install]
+WantedBy=timers.target

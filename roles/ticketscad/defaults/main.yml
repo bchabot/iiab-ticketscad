@@ -1,0 +1,46 @@
+---
+# ==============================================================================
+# iiab-ticketscad role defaults
+# ==============================================================================
+
+# Role activation and enablement flags
+ticketscad_install: false
+ticketscad_enabled: false
+
+# Upstream source repository and version
+ticketscad_repo_url: "https://github.com/openises/TicketsCAD.git"
+ticketscad_version: "main"
+
+# Destination directories
+ticketscad_install_dir: "/opt/iiab/ticketscad"
+ticketscad_web_path: "/cad"
+ticketscad_base_url: ""
+
+# Database connection parameters
+ticketscad_db_host: "localhost"
+ticketscad_db_name: "ticketscad"
+ticketscad_db_user: "ticketscad"
+ticketscad_db_password: ""
+ticketscad_db_prefix: ""
+ticketscad_db_socket: "/run/mysqld/mysqld.sock"
+
+# Offline bundling archive name (placed in roles/ticketscad/files/)
+ticketscad_offline_archive: ""
+
+# Bootstrap super-admin (optional)
+ticketscad_admin_user: ""
+ticketscad_admin_email: ""
+ticketscad_admin_password: ""
+
+# FastCGI and Web Server defaults
+ticketscad_fastcgi_pass: "php"
+ticketscad_debug: false
+ticketscad_php_fpm_service: ""
+
+# Standard IIAB environment fallbacks
+apache_user: "www-data"
+nginx_conf_dir: "/etc/nginx/conf.d"
+doc_root: "/library/www/html"
+iiab_ini_file: "/etc/iiab/iiab.ini"
+iiab_state_file: "/etc/iiab/iiab_state.yml"
+skip_role_on_error: false

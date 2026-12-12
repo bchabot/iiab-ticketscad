@@ -1,0 +1,64 @@
+---
+# ==============================================================================
+# iiab-ticketscad: Example Variables for /etc/iiab/local_vars.yml
+# ==============================================================================
+# Copy or merge these variable settings into /etc/iiab/local_vars.yml to
+# customize your Tickets CAD installation on Internet-in-a-Box (IIAB).
+# ==============================================================================
+
+# Core installation & enable flags
+# 'ticketscad_install: True' triggers installation during runrole or iiab-install.
+# 'ticketscad_enabled: True' configures NGINX and starts background services.
+ticketscad_install: True
+ticketscad_enabled: True
+
+# Upstream Git repository and release branch/tag
+ticketscad_repo_url: "https://github.com/openises/TicketsCAD.git"
+ticketscad_version: "main"
+
+# Filesystem installation directory
+# Target directory where Tickets CAD codebase will reside.
+ticketscad_install_dir: "/opt/iiab/ticketscad"
+
+# Web URL subpath under IIAB NGINX server
+# Tickets CAD will be served at http://box<ticketscad_web_path>/ (e.g. http://box/cad/)
+ticketscad_web_path: "/cad"
+
+# Public URL (optional - leave blank for auto-configuration from IIAB hostname)
+# If using a custom domain or HTTPS reverse proxy, provide full URL here:
+# ticketscad_base_url: "https://cad.example.org"
+
+# MariaDB database configuration
+ticketscad_db_host: "localhost"
+ticketscad_db_name: "ticketscad"
+ticketscad_db_user: "ticketscad"
+
+# Database user password
+# SECURITY NOTICE:
+# If left empty (""), the installer will automatically generate a secure 32-character
+# random password and store it in /etc/iiab/ticketscad_db_password (mode 0600).
+# Alternatively, supply your own high-entropy password here.
+ticketscad_db_password: ""
+
+# Database table prefix (optional, empty by default)
+ticketscad_db_prefix: ""
+
+# Offline / Air-Gapped Deployment
+# If deploying in an offline environment, place your tarball in roles/ticketscad/files/
+# and specify the filename here (e.g., "ticketscad.tar.gz").
+ticketscad_offline_archive: ""
+
+# Initial Super-Admin Bootstrap (optional)
+# If specified, the installer creates an initial super-admin account on first install.
+# If omitted, you can run: sudo -u www-data php /opt/iiab/ticketscad/tools/create_admin.php
+ticketscad_admin_user: ""
+ticketscad_admin_email: ""
+ticketscad_admin_password: ""
+
+# FastCGI PHP-FPM upstream
+# IIAB defines upstream 'php' pointing to the active /run/php/php<version>-fpm.sock.
+# Defaults to 'php', or can be explicitly set to a unix socket or IP:port.
+ticketscad_fastcgi_pass: "php"
+
+# Debug mode (true = verbose error reporting, false = production log-only)
+ticketscad_debug: false

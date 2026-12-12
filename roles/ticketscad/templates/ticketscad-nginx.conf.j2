@@ -1,0 +1,78 @@
+# ==============================================================================
+# Internet-in-a-Box (IIAB) - Tickets CAD NGINX Configuration
+# Target: {{ nginx_conf_dir }}/ticketscad-nginx.conf
+# Web Path: {{ ticketscad_web_path }}
+# Target Dir: {{ ticketscad_install_dir }}
+# ==============================================================================
+
+# Redirect bare URL without trailing slash to canonical slash URL
+location = {{ ticketscad_web_path }} {
+    return 301 {{ ticketscad_web_path }}/;
+}
+
+# Tickets CAD Web Application
+# Uses ^~ modifier to prevent outer regex locations from bypassing security rules
+location ^~ {{ ticketscad_web_path }}/ {
+    alias {{ ticketscad_install_dir }}/;
+    index index.php index.html;
+    try_files $uri $uri/ {{ ticketscad_web_path }}/index.php?$args;
+
+    # 1. Deny direct web access to non-served and sensitive internal directories
+    location ~ ^({{ ticketscad_web_path }})/(apache|backups|coordination|drafts|inc|keys|specs|sql|tests|tools|vendor)/ {
+        deny all;
+        return 403;
+    }
+
+    # 2. Deny hidden dotfiles (.git, .env, .htaccess) while allowing .well-known for ACME
+    location ~ ^({{ ticketscad_web_path }})/\.(?!well-known) {
+        deny all;
+        return 403;
+    }
+
+    # 3. Deny direct access to sensitive file extensions anywhere in the tree
+    location ~ \.(sql|log|bak|old|orig|rej|swp|pem|p8|env|ini|sh|bat|lock)$ {
+        deny all;
+        return 403;
+    }
+
+    # 4. Prevent PHP and script execution in user-writable directories (uploads, cache)
+    location ~ ^({{ ticketscad_web_path }})/(uploads|cache)/.*\.(php|phar|phtml|pht|phtm|inc|html?|svg|xml|xsl|vbs|js)$ {
+        deny all;
+        return 403;
+    }
+
+    # 5. Deny cache/zello-audio/ explicitly (GHSA-x9x6-w4fg-pmcc defense-in-depth)
+    location ~ ^({{ ticketscad_web_path }})/cache/zello-audio/ {
+        deny all;
+        return 403;
+    }
+
+    # 6. LoRa Mesh bridge script download exception (required for radio field deployments)
+    location ~ ^({{ ticketscad_web_path }})/services/(meshtastic|meshcore)/[A-Za-z0-9_.-]+\.py$ {
+        alias {{ ticketscad_install_dir }}/services/;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    # 7. Deny all other files in services/ (e.g. listener.ini, .env, auth tokens)
+    location ~ ^({{ ticketscad_web_path }})/services/ {
+        deny all;
+        return 403;
+    }
+
+    # 8. FastCGI PHP Handler
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass {{ ticketscad_fastcgi_pass }};
+        fastcgi_index index.php;
+        fastcgi_split_path_info ^(.+\.php)(.*)$;
+        fastcgi_param SCRIPT_FILENAME $request_filename;
+        fastcgi_param SCRIPT_NAME $fastcgi_script_name;
+        fastcgi_param PATH_INFO $fastcgi_path_info;
+        fastcgi_read_timeout 300;
+        fastcgi_send_timeout 300;
+        fastcgi_buffer_size 128k;
+        fastcgi_buffers 4 256k;
+        fastcgi_busy_buffers_size 256k;
+    }
+}

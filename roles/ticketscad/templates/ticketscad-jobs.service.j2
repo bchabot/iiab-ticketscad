@@ -1,0 +1,17 @@
+[Unit]
+Description=Tickets CAD background scheduled jobs runner
+Documentation=https://github.com/openises/TicketsCAD
+After=network.target mariadb.service nginx.service
+
+[Service]
+Type=oneshot
+User={{ apache_user }}
+Group={{ apache_user }}
+WorkingDirectory={{ ticketscad_install_dir }}
+ExecStart=/usr/bin/php {{ ticketscad_install_dir }}/tools/run-scheduled-jobs.php --once
+StandardOutput=journal
+StandardError=journal
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

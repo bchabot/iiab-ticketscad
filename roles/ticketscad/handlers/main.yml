@@ -1,0 +1,36 @@
+---
+# ==============================================================================
+# Handlers for iiab-ticketscad
+# ==============================================================================
+
+- name: systemd daemon-reload
+  systemd:
+    daemon_reload: yes
+
+- name: restart nginx
+  service:
+    name: nginx
+    state: restarted
+
+- name: reload nginx
+  service:
+    name: nginx
+    state: reloaded
+
+- name: restart php-fpm
+  service:
+    name: "{{ ticketscad_php_fpm_service | default(php_fpm_service | default('php' ~ (php_version | default('8.2')) ~ '-fpm')) }}"
+    state: restarted
+  failed_when: false
+
+- name: reload php-fpm
+  service:
+    name: "{{ ticketscad_php_fpm_service | default(php_fpm_service | default('php' ~ (php_version | default('8.2')) ~ '-fpm')) }}"
+    state: reloaded
+  failed_when: false
+
+- name: restart ticketscad-jobs.timer
+  systemd:
+    name: ticketscad-jobs.timer
+    state: restarted
+  when: ticketscad_enabled | default(false)

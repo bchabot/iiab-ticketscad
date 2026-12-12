@@ -1,0 +1,33 @@
+# iiab-ticketscad .gitignore
+
+# Editor & OS temporary files
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Temporary artifacts and logs
+*.log
+*.tmp
+*.bak
+*.orig
+*.rej
+
+# Local secrets & sensitive credentials
+.env
+*.secret
+*.key
+local_secret*
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+
+# Offline tarball caches (preserve .gitkeep)
+roles/ticketscad/files/*.tar.gz
+roles/ticketscad/files/*.tgz
+roles/ticketscad/files/*.zip
+!roles/ticketscad/files/.gitkeep
