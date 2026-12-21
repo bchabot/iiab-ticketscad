@@ -57,6 +57,12 @@ Internet-in-a-Box (IIAB) Host
 
 ## Quickstart Installation
 
+0. **Install IIAB:**
+    ```bash
+    curl iiab.io/install.txt | bash
+    ```
+    ...and follow the instructions to set your server up.
+
 1. **Clone this repository on your IIAB server:**
    ```bash
    git clone https://github.com/your-org/iiab-ticketscad.git /opt/iiab-ticketscad
