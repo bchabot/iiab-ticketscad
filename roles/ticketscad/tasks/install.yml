@@ -123,40 +123,30 @@
     name: mariadb
     state: started
 
-- name: Provision MariaDB database and user for Tickets CAD
-  block:
-    - name: Create Tickets CAD database
-      community.mysql.mysql_db:
-        name: "{{ ticketscad_db_name }}"
-        state: present
-        encoding: utf8mb4
-        collation: utf8mb4_unicode_ci
-        login_unix_socket: "{{ ticketscad_db_socket }}"
+- name: Create MariaDB database for Tickets CAD
+  shell: |
+    if command -v mariadb >/dev/null 2>&1; then
+      MYSQL_BIN="mariadb"
+    else
+      MYSQL_BIN="mysql"
+    fi
+    $MYSQL_BIN -e "CREATE DATABASE IF NOT EXISTS \`{{ ticketscad_db_name }}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+  no_log: true
+  changed_when: false
 
-    - name: Create Tickets CAD database user
-      community.mysql.mysql_user:
-        name: "{{ ticketscad_db_user }}"
-        password: "{{ ticketscad_db_password }}"
-        priv: "{{ ticketscad_db_name }}.*:ALL"
-        host: "{{ item }}"
-        state: present
-        login_unix_socket: "{{ ticketscad_db_socket }}"
-      loop:
-        - "localhost"
-        - "127.0.0.1"
-  rescue:
-    - name: Fallback create MariaDB database using mariadb CLI
-      shell: |
-        mariadb -e "CREATE DATABASE IF NOT EXISTS \`{{ ticketscad_db_name }}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-      no_log: true
-
-    - name: Fallback create MariaDB user and grant privileges using mariadb CLI
-      shell: |
-        mariadb -e "CREATE USER IF NOT EXISTS '{{ ticketscad_db_user }}'@'{{ item }}' IDENTIFIED BY '{{ ticketscad_db_password }}'; ALTER USER '{{ ticketscad_db_user }}'@'{{ item }}' IDENTIFIED BY '{{ ticketscad_db_password }}'; GRANT ALL PRIVILEGES ON \`{{ ticketscad_db_name }}\`.* TO '{{ ticketscad_db_user }}'@'{{ item }}'; FLUSH PRIVILEGES;"
-      loop:
-        - "localhost"
-        - "127.0.0.1"
-      no_log: true
+- name: Create MariaDB user and grant privileges for Tickets CAD
+  shell: |
+    if command -v mariadb >/dev/null 2>&1; then
+      MYSQL_BIN="mariadb"
+    else
+      MYSQL_BIN="mysql"
+    fi
+    $MYSQL_BIN -e "CREATE USER IF NOT EXISTS '{{ ticketscad_db_user }}'@'{{ item }}' IDENTIFIED BY '{{ ticketscad_db_password }}'; ALTER USER '{{ ticketscad_db_user }}'@'{{ item }}' IDENTIFIED BY '{{ ticketscad_db_password }}'; GRANT ALL PRIVILEGES ON \`{{ ticketscad_db_name }}\`.* TO '{{ ticketscad_db_user }}'@'{{ item }}'; FLUSH PRIVILEGES;"
+  loop:
+    - "localhost"
+    - "127.0.0.1"
+  no_log: true
+  changed_when: false
 
 - name: Template Tickets CAD config.php
   template:
