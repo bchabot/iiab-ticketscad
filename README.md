@@ -66,7 +66,7 @@ Internet-in-a-Box (IIAB) Host
 
 1. **Clone this repository on your IIAB server:**
    ```bash
-   gh repo clone bchabot/iiab-ticketscad
+   git clone https://github.com/bchabot/iiab-ticketscad.git
    cd iiab-ticketscad
    ```
 
@@ -93,6 +93,7 @@ Internet-in-a-Box (IIAB) Host
 iiab-ticketscad/
 ├── README.md                          # Comprehensive documentation
 ├── install.sh                         # Idempotent installer and runrole wrapper
+├── testing.md                         # Target-host verification checklist
 ├── vars/
 │   └── ticketscad_vars.yml            # Reference variables for /etc/iiab/local_vars.yml
 └── roles/
@@ -132,11 +133,15 @@ You can customize any of the following variables in `/etc/iiab/local_vars.yml`:
 | `ticketscad_db_name` | `ticketscad` | MariaDB database name |
 | `ticketscad_db_user` | `ticketscad` | MariaDB user name |
 | `ticketscad_db_password` | `""` | Database password (auto-generated if empty) |
+| `ticketscad_db_prefix` | `""` | Optional Tickets CAD table prefix |
+| `ticketscad_db_socket` | IIAB `mariadb_socket`, else `/run/mysqld/mysqld.sock` | MariaDB Unix socket used for provisioning |
 | `ticketscad_offline_archive` | `""` | Filename of offline archive in `roles/ticketscad/files/` |
 | `ticketscad_admin_user` | `""` | Bootstrap super-admin username (optional) |
 | `ticketscad_admin_email` | `""` | Bootstrap super-admin email (optional) |
 | `ticketscad_admin_password` | `""` | Bootstrap super-admin password (optional) |
 | `ticketscad_fastcgi_pass` | `php` | NGINX FastCGI upstream name (IIAB default: `php`) |
+| `ticketscad_debug` | `False` | Enable Tickets CAD PHP debug output |
+| `ticketscad_php_fpm_service` | `""` | Override the PHP-FPM service name; IIAB's detected value is used when empty |
 
 `ticketscad_repo_url` must be a repository URL, not a local Git remote name such as `origin`. If set to `origin`,
 the installer warns and uses the default upstream URL instead.
@@ -157,7 +162,7 @@ If `ticketscad_db_password` is empty (`""`):
 ### Web Server Hardening
 The generated `/etc/nginx/conf.d/ticketscad-nginx.conf` strictly enforces:
 - **Prefix Isolation (`^~ /cad/`):** Prevents generic top-level regular expression locations from overriding security deny rules.
-- **Internal Directories Blocked (403):** `/inc/`, `/sql/`, `/tools/`, `/backups/`, `/tests/`, `/vendor/`, `/apache/`, `/drafts/`.
+- **Internal Directories Blocked (403):** `/apache/`, `/backups/`, `/coordination/`, `/drafts/`, `/inc/`, `/keys/`, `/specs/`, `/sql/`, `/tests/`, `/tools/`, `/vendor/`.
 - **Hidden Files Blocked:** All dotfiles (`.git`, `.env`, `.htaccess`), while allowing `/.well-known/` for ACME/SSL.
 - **Upload Execution Blocked:** Denies PHP and script execution in user-writable directories (`uploads/` and `cache/`).
 - **Zello Audio Guard:** Denies access to `cache/zello-audio/` in compliance with GHSA-x9x6-w4fg-pmcc.
@@ -204,7 +209,7 @@ For deployments in disaster recovery zones, remote stations, or air-gapped field
 2. **Copy the archive to the IIAB machine:**
    Place the tarball into:
    ```bash
-   cp /tmp/ticketscad.tar.gz /opt/iiab-ticketscad/roles/ticketscad/files/ticketscad.tar.gz
+   cp /tmp/ticketscad.tar.gz /path/to/iiab-ticketscad/roles/ticketscad/files/ticketscad.tar.gz
    ```
 
 3. **Configure `/etc/iiab/local_vars.yml`:**
@@ -216,7 +221,7 @@ For deployments in disaster recovery zones, remote stations, or air-gapped field
 
 4. **Run the installer offline:**
    ```bash
-   cd /opt/iiab-ticketscad
+   cd /path/to/iiab-ticketscad
    sudo ./install.sh
    ```
    Ansible detects the local archive and unpacks it directly without attempting network git operations.
@@ -302,7 +307,20 @@ sudo -u www-data php /opt/iiab/ticketscad/tools/install_fresh.php --verbose
 ## Maintenance & Uninstallation
 
 ### Updating Tickets CAD
-To pull the latest commits or tag from upstream:
+From the cloned extension repository, pull the role updates and reinstall Tickets CAD:
+```bash
+cd /path/to/iiab-ticketscad
+git pull
+sudo ./install.sh --reinstall
+```
+
+The `--reinstall` argument is forwarded by `install.sh` to `runrole ticketscad`; it forces the
+role to re-run the upstream clone/update and database migration tasks.
+
+To keep the application on a specific branch, tag, or commit, set `ticketscad_version` in
+`/etc/iiab/local_vars.yml` before reinstalling.
+
+Alternatively, from an IIAB checkout, run:
 ```bash
 cd /opt/iiab/iiab
 sudo ./runrole ticketscad --reinstall
@@ -337,9 +355,14 @@ sudo systemctl reload nginx
 # Remove application files and database (optional)
 sudo rm -rf /opt/iiab/ticketscad
 sudo rm -f /opt/iiab/iiab/roles/ticketscad
+sudo rm -f /etc/iiab/ticketscad_db_password /etc/iiab/ticketscad_admin_password
 
-# Drop database if desired:
-# sudo mariadb -e "DROP DATABASE IF EXISTS ticketscad; DROP USER IF EXISTS 'ticketscad'@'localhost';"
+# Drop the default database and accounts (only if this is intended):
+sudo mariadb <<'SQL'
+DROP DATABASE IF EXISTS ticketscad;
+DROP USER IF EXISTS 'ticketscad'@'localhost';
+DROP USER IF EXISTS 'ticketscad'@'127.0.0.1';
+SQL
 ```
 
 ---

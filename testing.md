@@ -23,6 +23,15 @@ systemctl is-active nginx mariadb
 php -v  # Expected: PHP 8.2 or later
 ```
 
+## Repository Preflight (Optional, Run on the Development Host)
+
+Before installing on a host, verify the installer script's shell syntax:
+
+```bash
+bash -n install.sh
+git diff --check
+```
+
 ---
 
 ## 2. Test Phase 1: End-to-End Installation via `install.sh`
@@ -104,6 +113,9 @@ curl -s -o /dev/null -w "tools/ -> %{http_code}\n" http://localhost/cad/tools/
 curl -s -o /dev/null -w "sql/ -> %{http_code}\n" http://localhost/cad/sql/
 curl -s -o /dev/null -w "inc/db.php -> %{http_code}\n" http://localhost/cad/inc/db.php
 curl -s -o /dev/null -w "backups/ -> %{http_code}\n" http://localhost/cad/backups/
+curl -s -o /dev/null -w "coordination/ -> %{http_code}\n" http://localhost/cad/coordination/
+curl -s -o /dev/null -w "keys/ -> %{http_code}\n" http://localhost/cad/keys/
+curl -s -o /dev/null -w "specs/ -> %{http_code}\n" http://localhost/cad/specs/
 curl -s -o /dev/null -w ".git/ -> %{http_code}\n" http://localhost/cad/.git/config
 curl -s -o /dev/null -w "cache/zello-audio/ -> %{http_code}\n" http://localhost/cad/cache/zello-audio/
 
@@ -179,16 +191,19 @@ sudo systemctl is-active ticketscad-jobs.timer && echo "Timer active"
 To test air-gapped installation:
 
 ```bash
-# 1. Package the repository archive
-tar -czf roles/ticketscad/files/ticketscad.tar.gz -C /tmp/TicketsCAD .
+# 1. On an internet-connected workstation, clone and package Tickets CAD
+git clone --depth 1 https://github.com/openises/TicketsCAD.git /tmp/TicketsCAD
+tar -czf /tmp/ticketscad.tar.gz -C /tmp/TicketsCAD .
 
-# 2. Configure local_vars.yml for offline mode
+# 2. Copy the archive into this repository and configure local_vars.yml on the IIAB host
+# From the IIAB host:
+cp /tmp/ticketscad.tar.gz /path/to/iiab-ticketscad/roles/ticketscad/files/ticketscad.tar.gz
 echo 'ticketscad_offline_archive: "ticketscad.tar.gz"' | sudo tee -a /etc/iiab/local_vars.yml
 
-# 3. Simulate offline environment (disable outbound git / block network)
-sudo ip link set eth0 down  # Or test in air-gapped VM
+# 3. Verify the archive exists in the role before disconnecting
+test -f roles/ticketscad/files/ticketscad.tar.gz
 
-# 4. Run installer
+# 4. Disconnect networking or run this test in an air-gapped VM, then run the installer
 sudo ./install.sh
 # Expected: Extracts archive from files/ and completes successfully without internet access
 ```
