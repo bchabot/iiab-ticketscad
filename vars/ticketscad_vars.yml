@@ -43,6 +43,9 @@ ticketscad_db_password: ""
 # Database table prefix (optional, empty by default)
 ticketscad_db_prefix: ""
 
+# MariaDB Unix socket used only while provisioning the database.
+ticketscad_db_socket: "/run/mysqld/mysqld.sock"
+
 # Offline / Air-Gapped Deployment
 # If deploying in an offline environment, place your tarball in roles/ticketscad/files/
 # and specify the filename here (e.g., "ticketscad.tar.gz").
