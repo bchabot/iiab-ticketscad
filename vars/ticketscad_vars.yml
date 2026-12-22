@@ -51,6 +51,7 @@ ticketscad_offline_archive: ""
 # Initial Super-Admin Bootstrap (optional)
 # If specified, the installer creates an initial super-admin account on first install.
 # If omitted, you can run: sudo -u www-data php /opt/iiab/ticketscad/tools/create_admin.php
+# The upstream tool generates a password when omitted, saved to /etc/iiab/ticketscad_admin_password.
 ticketscad_admin_user: ""
 ticketscad_admin_email: ""
 ticketscad_admin_password: ""

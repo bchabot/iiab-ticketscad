@@ -8,7 +8,8 @@ ticketscad_install: false
 ticketscad_enabled: false
 
 # Upstream source repository and version
-ticketscad_repo_url: "https://github.com/openises/TicketsCAD.git"
+ticketscad_default_repo_url: "https://github.com/openises/TicketsCAD.git"
+ticketscad_repo_url: "{{ ticketscad_default_repo_url }}"
 ticketscad_version: "main"
 
 # Destination directories
@@ -22,7 +23,7 @@ ticketscad_db_name: "ticketscad"
 ticketscad_db_user: "ticketscad"
 ticketscad_db_password: ""
 ticketscad_db_prefix: ""
-ticketscad_db_socket: "/run/mysqld/mysqld.sock"
+ticketscad_db_socket: "{{ mariadb_socket | default('/run/mysqld/mysqld.sock') }}"
 
 # Offline bundling archive name (placed in roles/ticketscad/files/)
 ticketscad_offline_archive: ""
@@ -36,6 +37,8 @@ ticketscad_admin_password: ""
 ticketscad_fastcgi_pass: "php"
 ticketscad_debug: false
 ticketscad_php_fpm_service: ""
+ticketscad_php_package_prefix: "{{ 'php' ~ php_version if php_version is defined else 'php' }}"
+ticketscad_php_cli: "{{ '/usr/bin/php' ~ php_version if php_version is defined else '/usr/bin/php' }}"
 
 # Standard IIAB environment fallbacks
 apache_user: "www-data"

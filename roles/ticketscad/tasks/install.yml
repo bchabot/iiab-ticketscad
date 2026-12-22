@@ -31,36 +31,50 @@
     - ticketscad_db_password | default('') == ''
     - ticketscad_db_pw_file.stat.exists
 
-- name: Generate new random Tickets CAD database password if unset
+- name: Generate new random Tickets CAD database password if unset or empty
   set_fact:
     ticketscad_db_password: "{{ lookup('password', '/dev/null chars=ascii_letters,digits length=32') }}"
-  when:
-    - ticketscad_db_password | default('') == ''
-    - not ticketscad_db_pw_file.stat.exists
+  when: ticketscad_db_password | default('') == ''
 
-- name: Save generated Tickets CAD database password to /etc/iiab/ticketscad_db_password
+- name: Persist effective Tickets CAD database password
   copy:
     content: "{{ ticketscad_db_password }}\n"
     dest: "/etc/iiab/ticketscad_db_password"
     owner: root
     group: root
     mode: '0600'
-  when: not ticketscad_db_pw_file.stat.exists
 
 - name: Install required system packages and PHP extensions for Tickets CAD
   package:
     name:
-      - php-mysql
-      - php-gd
-      - php-curl
-      - php-mbstring
-      - php-xml
-      - php-zip
-      - php-cli
+      - "{{ ticketscad_php_package_prefix }}-mysql"
+      - "{{ ticketscad_php_package_prefix }}-gd"
+      - "{{ ticketscad_php_package_prefix }}-curl"
+      - "{{ ticketscad_php_package_prefix }}-mbstring"
+      - "{{ ticketscad_php_package_prefix }}-xml"
+      - "{{ ticketscad_php_package_prefix }}-zip"
+      - "{{ ticketscad_php_package_prefix }}-cli"
       - git
       - unzip
       - python3-pymysql
     state: present
+
+- name: Read Tickets CAD PHP CLI version
+  command:
+    argv:
+      - "{{ ticketscad_php_cli }}"
+      - -r
+      - "echo PHP_VERSION;"
+  register: ticketscad_php_cli_version
+  changed_when: false
+
+- name: Assert that Tickets CAD PHP CLI version is supported
+  assert:
+    that:
+      - ticketscad_php_cli_version.stdout is version('8.2', '>=')
+    fail_msg: >-
+      Tickets CAD requires PHP CLI 8.2 or later. Found
+      {{ ticketscad_php_cli_version.stdout }} using {{ ticketscad_php_cli }}.
 
 - name: Check for offline archive in role files directory
   stat:
@@ -87,9 +101,25 @@
     - ticketscad_offline_archive | default('') != ''
     - ticketscad_archive_stat.stat.exists | default(false)
 
+- name: Warn when the repository is configured as a Git remote alias
+  debug:
+    msg: >-
+      ticketscad_repo_url is set to 'origin', which is a local Git remote name,
+      not a repository URL. Using the default Tickets CAD repository
+      {{ ticketscad_default_repo_url }} instead.
+  when:
+    - ticketscad_repo_url | string | trim | lower == 'origin'
+    - ticketscad_offline_archive | default('') == '' or not (ticketscad_archive_stat.stat.exists | default(false))
+
+- name: Resolve Tickets CAD repository URL
+  set_fact:
+    ticketscad_git_repo_url: >-
+      {{ ticketscad_default_repo_url if ticketscad_repo_url | string | trim | lower == 'origin' else ticketscad_repo_url }}
+  when: ticketscad_offline_archive | default('') == '' or not (ticketscad_archive_stat.stat.exists | default(false))
+
 - name: Clone or pull Tickets CAD repository from git
   git:
-    repo: "{{ ticketscad_repo_url }}"
+    repo: "{{ ticketscad_git_repo_url }}"
     dest: "{{ ticketscad_install_dir }}"
     version: "{{ ticketscad_version }}"
     force: no
@@ -120,31 +150,63 @@
 
 - name: Ensure MariaDB service is started
   service:
-    name: mariadb
+    name: "{{ mysql_service | default('mariadb') }}"
     state: started
 
-- name: Create MariaDB database for Tickets CAD
-  shell: |
-    if command -v mariadb >/dev/null 2>&1; then
-      MYSQL_BIN="mariadb"
-    else
-      MYSQL_BIN="mysql"
-    fi
-    $MYSQL_BIN -e "CREATE DATABASE IF NOT EXISTS \`{{ ticketscad_db_name }}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-  no_log: true
-  changed_when: false
+- name: Validate MariaDB database and user identifiers
+  assert:
+    that:
+      - ticketscad_db_name | string is match('^[A-Za-z0-9_]+$')
+      - ticketscad_db_user | string is match('^[A-Za-z0-9_]+$')
+    fail_msg: "Tickets CAD database and user names may contain only letters, digits, and underscores."
 
-- name: Create MariaDB user and grant privileges for Tickets CAD
-  shell: |
-    if command -v mariadb >/dev/null 2>&1; then
-      MYSQL_BIN="mariadb"
-    else
-      MYSQL_BIN="mysql"
-    fi
-    $MYSQL_BIN -e "CREATE USER IF NOT EXISTS '{{ ticketscad_db_user }}'@'{{ item }}' IDENTIFIED BY '{{ ticketscad_db_password }}'; ALTER USER '{{ ticketscad_db_user }}'@'{{ item }}' IDENTIFIED BY '{{ ticketscad_db_password }}'; GRANT ALL PRIVILEGES ON \`{{ ticketscad_db_name }}\`.* TO '{{ ticketscad_db_user }}'@'{{ item }}'; FLUSH PRIVILEGES;"
-  loop:
-    - "localhost"
-    - "127.0.0.1"
+- name: Provision MariaDB database and user for Tickets CAD
+  command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import json
+        import re
+        import sys
+        import pymysql
+
+        config = json.load(sys.stdin)
+        database = config["database"]
+        user = config["user"]
+        if not re.fullmatch(r"[A-Za-z0-9_]+", database) or not re.fullmatch(r"[A-Za-z0-9_]+", user):
+            raise ValueError("Invalid Tickets CAD database or user name")
+
+        connection = pymysql.connect(
+            unix_socket=config["socket"],
+            user="root",
+            autocommit=True,
+        )
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    f"CREATE DATABASE IF NOT EXISTS `{database}` "
+                    "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+                )
+                for host in ("localhost", "127.0.0.1"):
+                    cursor.execute(
+                        "CREATE USER IF NOT EXISTS %s@%s IDENTIFIED BY %s",
+                        (user, host, config["password"]),
+                    )
+                    cursor.execute(
+                        "ALTER USER %s@%s IDENTIFIED BY %s",
+                        (user, host, config["password"]),
+                    )
+                    cursor.execute(
+                        f"GRANT ALL PRIVILEGES ON `{database}`.* TO %s@%s",
+                        (user, host),
+                    )
+                cursor.execute("FLUSH PRIVILEGES")
+        finally:
+            connection.close()
+    stdin: >-
+      {{ {'socket': ticketscad_db_socket, 'database': ticketscad_db_name,
+          'user': ticketscad_db_user, 'password': ticketscad_db_password} | to_json }}
   no_log: true
   changed_when: false
 
@@ -164,7 +226,10 @@
   register: ticketscad_install_fresh_stat
 
 - name: Run Tickets CAD database schema installation and migrations
-  command: "php {{ ticketscad_install_dir }}/tools/install_fresh.php"
+  command:
+    argv:
+      - "{{ ticketscad_php_cli }}"
+      - "{{ ticketscad_install_dir }}/tools/install_fresh.php"
   become: yes
   become_user: "{{ apache_user }}"
   when: ticketscad_install_fresh_stat.stat.exists
@@ -177,20 +242,35 @@
   register: ticketscad_create_admin_stat
 
 - name: Bootstrap initial Tickets CAD super-admin if configured
-  command: >
-    php {{ ticketscad_install_dir }}/tools/create_admin.php
-    --username={{ ticketscad_admin_user }}
-    --email={{ ticketscad_admin_email }}
-    {% if ticketscad_admin_password | default('') != '' %}--password={{ ticketscad_admin_password }}{% endif %}
+  command:
+    argv: >-
+      {{
+        [ticketscad_php_cli, ticketscad_install_dir ~ '/tools/create_admin.php',
+         '--username=' ~ ticketscad_admin_user, '--email=' ~ ticketscad_admin_email]
+        + (['--password=' ~ ticketscad_admin_password]
+           if ticketscad_admin_password | default('') != '' else [])
+      }}
   become: yes
-  become_user: "{{ apache_user }}"
   when:
     - ticketscad_create_admin_stat.stat.exists
     - ticketscad_admin_user | default('') != ''
     - ticketscad_admin_email | default('') != ''
   register: create_admin_out
-  failed_when: false
+  no_log: true
+  failed_when: create_admin_out.rc != 0 and 'already exists' not in create_admin_out.stderr
   changed_when: "'already exists' not in create_admin_out.stdout and create_admin_out.rc == 0"
+
+- name: Save generated Tickets CAD admin password securely
+  copy:
+    content: "{{ (create_admin_out.stdout | regex_search('Password:\\s*(\\S+)', '\\1') | first) ~ '\n' }}"
+    dest: "/etc/iiab/ticketscad_admin_password"
+    owner: root
+    group: root
+    mode: '0600'
+  when:
+    - ticketscad_admin_password | default('') == ''
+    - create_admin_out.rc == 0
+  no_log: true
 
 - name: Verify Tickets CAD background job runner exists
   stat:
@@ -198,10 +278,13 @@
   register: ticketscad_job_runner_stat
 
 - name: Run initial one-off test of background job runner
-  command: "php {{ ticketscad_install_dir }}/tools/run-scheduled-jobs.php --once"
+  command:
+    argv:
+      - "{{ ticketscad_php_cli }}"
+      - "{{ ticketscad_install_dir }}/tools/run-scheduled-jobs.php"
+      - --once
   become: yes
   become_user: "{{ apache_user }}"
   when: ticketscad_job_runner_stat.stat.exists
   register: job_runner_test
   changed_when: false
-  failed_when: false

@@ -96,8 +96,7 @@ else
 fi
 
 if sudo grep -qE '^[[:space:]]*ticketscad_enabled:' "${LOCAL_VARS}"; then
-    sudo sed -i -E 's/^[[:space:]]*ticketscad_enabled:.*/ticketscad_enabled: True/' "${LOCAL_VARS}"
-    log_info "Updated 'ticketscad_enabled: True' in ${LOCAL_VARS}"
+    log_info "Preserving the existing 'ticketscad_enabled' setting in ${LOCAL_VARS}"
 else
     echo "ticketscad_enabled: True" | sudo tee -a "${LOCAL_VARS}" >/dev/null
     log_info "Appended 'ticketscad_enabled: True' to ${LOCAL_VARS}"

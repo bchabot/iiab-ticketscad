@@ -6,15 +6,18 @@
  */
 
 // ── Database ────────────────────────────────────────────────────
-$db_host   = '{{ ticketscad_db_host }}';
-$db_user   = '{{ ticketscad_db_user }}';
-$db_pass   = '{{ ticketscad_db_password }}';
-$db_name   = '{{ ticketscad_db_name }}';
-$db_prefix = '{{ ticketscad_db_prefix | default("") }}';
+$db_host   = base64_decode('{{ ticketscad_db_host | string | b64encode }}', true);
+$db_user   = base64_decode('{{ ticketscad_db_user | string | b64encode }}', true);
+$db_pass   = base64_decode('{{ ticketscad_db_password | string | b64encode }}', true);
+$db_name   = base64_decode('{{ ticketscad_db_name | string | b64encode }}', true);
+$db_prefix = base64_decode('{{ ticketscad_db_prefix | default("") | string | b64encode }}', true);
 
 // ── Public URL ──────────────────────────────────────────────────
 // Used for session cookies, email links, OwnTracks integration
-$base_url  = '{{ ticketscad_base_url | default("http://box" ~ ticketscad_web_path) }}';
+$base_url  = base64_decode(
+    '{{ ticketscad_base_url | default("http://box" ~ ticketscad_web_path, true) | string | b64encode }}',
+    true
+);
 
 // ── Application metadata ────────────────────────────────────────
 require_once __DIR__ . '/inc/version.php';

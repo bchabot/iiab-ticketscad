@@ -19,15 +19,13 @@
 
 - name: restart php-fpm
   service:
-    name: "{{ ticketscad_php_fpm_service | default(php_fpm_service | default('php' ~ (php_version | default('8.2')) ~ '-fpm')) }}"
+    name: "{{ ticketscad_php_fpm_service | default(php_fpm_service | default('php' ~ (php_version | default('8.2')) ~ '-fpm', true), true) }}"
     state: restarted
-  failed_when: false
 
 - name: reload php-fpm
   service:
-    name: "{{ ticketscad_php_fpm_service | default(php_fpm_service | default('php' ~ (php_version | default('8.2')) ~ '-fpm')) }}"
+    name: "{{ ticketscad_php_fpm_service | default(php_fpm_service | default('php' ~ (php_version | default('8.2')) ~ '-fpm', true), true) }}"
     state: reloaded
-  failed_when: false
 
 - name: restart ticketscad-jobs.timer
   systemd:

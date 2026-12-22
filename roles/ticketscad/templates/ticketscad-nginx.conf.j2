@@ -48,10 +48,9 @@ location ^~ {{ ticketscad_web_path }}/ {
     }
 
     # 6. LoRa Mesh bridge script download exception (required for radio field deployments)
-    location ~ ^({{ ticketscad_web_path }})/services/(meshtastic|meshcore)/[A-Za-z0-9_.-]+\.py$ {
-        alias {{ ticketscad_install_dir }}/services/;
+    location ~ ^({{ ticketscad_web_path }})/services/((meshtastic|meshcore)/[A-Za-z0-9_.-]+\.py)$ {
+        alias {{ ticketscad_install_dir }}/services/$2;
         default_type text/plain;
-        try_files $uri =404;
     }
 
     # 7. Deny all other files in services/ (e.g. listener.ini, .env, auth tokens)
