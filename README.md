@@ -65,8 +65,8 @@ Internet-in-a-Box (IIAB) Host
 
 1. **Clone this repository on your IIAB server:**
    ```bash
-   git clone https://github.com/your-org/iiab-ticketscad.git /opt/iiab-ticketscad
-   cd /opt/iiab-ticketscad
+   gh repo clone bchabot/iiab-ticketscad
+   cd iiab-ticketscad
    ```
 
 2. **(Optional) Configure custom settings:**
