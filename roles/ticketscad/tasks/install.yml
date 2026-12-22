@@ -117,6 +117,19 @@
       {{ ticketscad_default_repo_url if ticketscad_repo_url | string | trim | lower == 'origin' else ticketscad_repo_url }}
   when: ticketscad_offline_archive | default('') == '' or not (ticketscad_archive_stat.stat.exists | default(false))
 
+- name: Mark Tickets CAD installation directory as safe for Git
+  command:
+    argv:
+      - git
+      - config
+      - --global
+      - --replace-all
+      - safe.directory
+      - "{{ ticketscad_install_dir }}"
+  become: yes
+  changed_when: false
+  when: ticketscad_offline_archive | default('') == '' or not (ticketscad_archive_stat.stat.exists | default(false))
+
 - name: Clone or pull Tickets CAD repository from git
   git:
     repo: "{{ ticketscad_git_repo_url }}"
