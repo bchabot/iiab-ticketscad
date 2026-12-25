@@ -93,6 +93,7 @@ Internet-in-a-Box (IIAB) Host
 iiab-ticketscad/
 ├── README.md                          # Comprehensive documentation
 ├── install.sh                         # Idempotent installer and runrole wrapper
+├── uninstall.sh                       # Complete, data-aware Tickets CAD uninstaller
 ├── testing.md                         # Target-host verification checklist
 ├── vars/
 │   └── ticketscad_vars.yml            # Reference variables for /etc/iiab/local_vars.yml
@@ -340,29 +341,26 @@ To disable the web endpoint and background timers without deleting data:
    This immediately removes `/etc/nginx/conf.d/ticketscad-nginx.conf`, stops `ticketscad-jobs.timer`, and reloads NGINX.
 
 ### Complete Removal
-To completely remove the role and files:
+To completely remove Tickets CAD, run the uninstaller:
 ```bash
-# Stop and disable systemd timer
-sudo systemctl disable --now ticketscad-jobs.timer 2>/dev/null || true
-sudo rm -f /etc/systemd/system/ticketscad-jobs.*
-sudo systemctl daemon-reload
+cd /path/to/iiab-ticketscad
+sudo ./uninstall.sh
+```
 
-# Remove NGINX config and webroot link
-sudo rm -f /etc/nginx/conf.d/ticketscad-nginx.conf
-sudo rm -f /library/www/html/cad
-sudo systemctl reload nginx
+The uninstaller is confirmation-protected and removes the role symlink, NGINX
+configuration, webroot link, systemd units, Tickets CAD local variables,
+IIAB state/INI entries, application and empty runtime directories, database
+accounts, database, and credential files. Use `--yes` to skip the prompt:
 
-# Remove application files and database (optional)
-sudo rm -rf /opt/iiab/ticketscad
-sudo rm -f /opt/iiab/iiab/roles/ticketscad
-sudo rm -f /etc/iiab/ticketscad_db_password /etc/iiab/ticketscad_admin_password
+```bash
+sudo ./uninstall.sh --yes
+```
 
-# Drop the default database and accounts (only if this is intended):
-sudo mariadb <<'SQL'
-DROP DATABASE IF EXISTS ticketscad;
-DROP USER IF EXISTS 'ticketscad'@'localhost';
-DROP USER IF EXISTS 'ticketscad'@'127.0.0.1';
-SQL
+To remove the integration while preserving application files, the MariaDB
+database, and credential files, use:
+
+```bash
+sudo ./uninstall.sh --keep-data
 ```
 
 ---
