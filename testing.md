@@ -28,7 +28,7 @@ php -v  # Expected: PHP 8.2 or later
 Before installing on a host, verify the installer script's shell syntax:
 
 ```bash
-bash -n install.sh
+bash -n install.sh uninstall.sh
 git diff --check
 ```
 
@@ -210,7 +210,43 @@ sudo ./install.sh
 
 ---
 
-## 8. Summary Diagnostic Checklist
+## 8. Test Phase 7: Uninstallation
+
+Test both the default purge and the data-preserving mode:
+
+```bash
+# Confirm help and syntax
+sudo ./uninstall.sh --help
+bash -n uninstall.sh
+
+# Preserve data while removing the integration
+sudo ./uninstall.sh --keep-data --yes
+test -d /opt/iiab/ticketscad && echo "Application data preserved"
+sudo mariadb -e "SHOW DATABASES LIKE 'ticketscad';" | grep ticketscad
+
+# Restore or reinstall Tickets CAD, then verify complete removal
+sudo ./install.sh
+sudo ./uninstall.sh --yes
+
+test ! -e /opt/iiab/iiab/roles/ticketscad && echo "Role symlink removed"
+test ! -e /opt/iiab/ticketscad && echo "Application directory removed"
+test ! -e /etc/nginx/conf.d/ticketscad-nginx.conf && echo "NGINX config removed"
+test ! -e /etc/systemd/system/ticketscad-jobs.timer && echo "Systemd timer removed"
+test ! -e /etc/iiab/ticketscad_db_password && echo "Database credential removed"
+! grep -q '^[[:space:]]*ticketscad_' /etc/iiab/local_vars.yml && echo "Local variables removed"
+! sudo mariadb -N -e "SHOW DATABASES LIKE 'ticketscad';" | grep -q ticketscad
+```
+
+After a complete purge, verify that all remaining references are absent:
+
+```bash
+grep -R 'ticketscad' /etc/iiab/iiab.ini /etc/iiab/iiab_state.yml 2>/dev/null && exit 1 || true
+git -C /opt/iiab/iiab status --short
+```
+
+---
+
+## 9. Summary Diagnostic Checklist
 
 | Test Item | Command | Expected Result |
 | :--- | :--- | :--- |
